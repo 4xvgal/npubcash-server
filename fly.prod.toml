@@ -1,0 +1,48 @@
+# npubcash-server (zappi.space) production on Fly.io — SQLite on a volume.
+#
+# New app, not an upgrade of an existing v2 deployment. Secrets are never put in
+# this file: set them with `fly secrets set` (JWT_SECRET, and ZAP_SECRET_KEY only
+# if zaps are enabled).
+#
+#   fly apps create zappi-npubcash
+#   fly volumes create npc_data --region nrt --size 1 -a zappi-npubcash
+#   fly secrets set JWT_SECRET="$(openssl rand -hex 32)" -a zappi-npubcash
+#   fly deploy -c fly.prod.toml -a zappi-npubcash
+#   fly scale count 1 -a zappi-npubcash        # SQLite: exactly one machine
+#   fly certs add zappi.space -a zappi-npubcash
+app = "zappi-npubcash"
+primary_region = "nrt"
+
+[build]
+dockerfile = "Dockerfile"
+
+[env]
+# Public hostnames only: no scheme, port, path or wildcard. NIP-98 and the LNURL
+# callbacks are built from these, so the root domain must be listed.
+ALLOWED_HOSTNAMES = "zappi.space,zappi-npubcash.fly.dev"
+DATABASE_TYPE = "sqlite"
+MINTURL = "https://mint.bitcoinhanbit.org"
+# Paid usernames: both values are required to enable the feature (price in sat).
+USERNAME_MINT = "https://mint.bitcoinhanbit.org"
+USERNAME_COST = "500"
+# LNURL limits in millisatoshis (1 sat .. 1,000,000 sat).
+LNURL_MIN_AMOUNT = "1000"
+LNURL_MAX_AMOUNT = "1000000000"
+LOG_LEVEL = "info"
+# Zaps (NIP-57) are off: NOSTR_ENABLED is deliberately NOT set (any non-empty
+# value, even "false", turns it on).
+
+[http_service]
+internal_port = 8000
+force_https = true
+auto_start_machines = true
+auto_stop_machines = "off"
+min_machines_running = 1
+processes = ["app"]
+
+[mounts]
+source = "npc_data"
+destination = "/data"
+
+[[vm]]
+size = "shared-cpu-1x"
