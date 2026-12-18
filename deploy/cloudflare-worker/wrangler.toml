@@ -1,0 +1,16 @@
+# Path-routing proxy for zappi.space -> Fly app. Deploy from this directory:
+#   bunx wrangler@4 deploy
+# Only these paths reach the Fly app; every other path of the zone is unaffected.
+name = "zappi-npubcash-proxy"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+routes = [
+  { pattern = "zappi.space/.well-known/lnurlp/*", zone_name = "zappi.space" },
+  { pattern = "zappi.space/.well-known/nostr.json*", zone_name = "zappi.space" },
+  { pattern = "zappi.space/lnurl/verify/*", zone_name = "zappi.space" },
+  { pattern = "zappi.space/api/v2/*", zone_name = "zappi.space" },
+]
+
+[vars]
+ORIGIN = "https://zappi-npubcash.fly.dev"

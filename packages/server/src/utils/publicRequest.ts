@@ -31,7 +31,15 @@ export function getPublicRequestUrl(
   req: PublicRequest,
   allowedHostnames: readonly string[] = [],
 ): URL {
-  const host = req.headers.host?.trim();
+  // Behind a path-routing proxy (e.g. a Cloudflare Worker forwarding only some
+  // paths of the public domain), the Host header is the upstream's own name.
+  // X-Forwarded-Host carries the public one. It is only honoured together with a
+  // hostname allowlist, and it must pass that same allowlist below.
+  const forwardedHost =
+    allowedHostnames.length > 0
+      ? getFirstHeader(req, "x-forwarded-host")?.split(",")[0]?.trim()
+      : undefined;
+  const host = (forwardedHost || req.headers.host)?.trim();
   if (!host) {
     throw new BadRequestError("Missing Host header");
   }

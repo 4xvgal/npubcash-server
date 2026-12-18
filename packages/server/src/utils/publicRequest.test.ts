@@ -6,17 +6,20 @@ function createRequest({
   host = "npub.cash",
   url = "/api/v2/auth/nip98",
   forwardedProtocol,
+  forwardedHost,
   encrypted = false,
 }: {
   host?: string;
   url?: string;
   forwardedProtocol?: string;
+  forwardedHost?: string;
   encrypted?: boolean;
 } = {}) {
   return {
     headers: {
       host,
       ...(forwardedProtocol && { "x-forwarded-proto": forwardedProtocol }),
+      ...(forwardedHost && { "x-forwarded-host": forwardedHost }),
     },
     originalUrl: url,
     url,
@@ -78,5 +81,57 @@ describe("public request URLs", () => {
     expect(getPublicWebSocketUrl(req).toString()).toBe(
       "wss://npub.cash/api/v2/ws/quote",
     );
+  });
+  describe("X-Forwarded-Host (path-routing proxy)", () => {
+    const allowed = ["zappi.space", "app.fly.dev"];
+
+    test("uses the forwarded public host when it is allowed", () => {
+      const req = createRequest({
+        host: "app.fly.dev",
+        forwardedHost: "zappi.space",
+        forwardedProtocol: "https",
+        url: "/api/v2/auth/nip98",
+      });
+      expect(getPublicRequestUrl(req, allowed).toString()).toBe(
+        "https://zappi.space/api/v2/auth/nip98",
+      );
+      expect(getPublicWebSocketUrl(req, allowed).protocol).toBe("wss:");
+    });
+
+    test("rejects a forwarded host that is not on the allowlist", () => {
+      const req = createRequest({
+        host: "app.fly.dev",
+        forwardedHost: "evil.example",
+        forwardedProtocol: "https",
+      });
+      expect(() => getPublicRequestUrl(req, allowed)).toThrow(
+        "Host is not allowed",
+      );
+    });
+
+    test("is ignored without an allowlist", () => {
+      const req = createRequest({
+        host: "localhost",
+        forwardedHost: "zappi.space",
+      });
+      expect(getPublicRequestUrl(req).hostname).toBe("localhost");
+    });
+
+    test("takes the first value of a comma separated list", () => {
+      const req = createRequest({
+        host: "app.fly.dev",
+        forwardedHost: "zappi.space, app.fly.dev",
+        forwardedProtocol: "https",
+      });
+      expect(getPublicRequestUrl(req, allowed).hostname).toBe("zappi.space");
+    });
+
+    test("falls back to Host when the header is absent", () => {
+      const req = createRequest({
+        host: "app.fly.dev",
+        forwardedProtocol: "https",
+      });
+      expect(getPublicRequestUrl(req, allowed).hostname).toBe("app.fly.dev");
+    });
   });
 });
